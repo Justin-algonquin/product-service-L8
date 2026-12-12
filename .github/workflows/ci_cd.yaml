@@ -3,11 +3,11 @@ name: Build, Test, and Deploy
 on:
   push:
     branches:
-      - main # Trigger on pushes to the main branch
+      - bestbuy-final # Trigger on pushes to the main branch
 
 env:
   # For example, a student's Docker Hub username plus store-front:lab8
-  LAB8_IMAGE: ${{ secrets.DOCKER_USERNAME }}/${{ vars.DOCKER_IMAGE_NAME }}
+  FINAL_IMAGE: ${{ secrets.DOCKER_USERNAME }}/product-service:bestbuy-final
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,9 +39,9 @@ jobs:
       - name: Build and push the test image
         run: |
           # Replace the Lab 8 tag with a test tag unique to this run.
-          test_image="${LAB8_IMAGE%:*}:test-${GITHUB_RUN_ID}"
-          docker pull "$LAB8_IMAGE"
-          docker build --cache-from "$LAB8_IMAGE" --build-arg BUILDKIT_INLINE_CACHE=1 -t "$test_image" .
+          test_image="${FINAL_IMAGE%:*}:test-${GITHUB_RUN_ID}"
+          docker pull "$FINAL_IMAGE" || true
+          docker build --cache-from "$FINAL_IMAGE" --build-arg BUILDKIT_INLINE_CACHE=1 -t "$test_image" .
           docker push "$test_image"
 
   # Step 2: Test Job (Integration Tests)
@@ -80,10 +80,10 @@ jobs:
 
       - name: Publish the tested image under the Lab 8 tag
         run: |
-          test_image="${LAB8_IMAGE%:*}:test-${GITHUB_RUN_ID}"
+          test_image="${FINAL_IMAGE%:*}:test-${GITHUB_RUN_ID}"
           docker pull "$test_image"
-          docker tag "$test_image" "$LAB8_IMAGE"
-          docker push "$LAB8_IMAGE"
+          docker tag "$test_image" "$FINAL_IMAGE"
+          docker push "$FINAL_IMAGE"
 
   # Step 4: Deploy Job
   # Deploy the container image to a container orchestrator, such as K8s.
@@ -102,7 +102,7 @@ jobs:
         run: |
           echo "$KUBE_CONFIG_DATA" | base64 -d > kubeconfig
           export KUBECONFIG=kubeconfig
-          kubectl set image "deployment/$DEPLOYMENT_NAME" "$CONTAINER_NAME=$LAB8_IMAGE"
+          kubectl set image "deployment/$DEPLOYMENT_NAME" "$CONTAINER_NAME=$FINAL_IMAGE"
           kubectl rollout restart "deployment/$DEPLOYMENT_NAME"
       - name: Verify Deployment
         env:
